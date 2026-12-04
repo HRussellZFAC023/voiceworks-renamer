@@ -414,14 +414,20 @@ class TestTranslate:
         # translated is falsy => skips caching => returns original texts
         assert result == "hello"
 
-    def test_cache_key_uses_sorted_hash(self, scraper, _patch_externals):
-        """Verify cache key is deterministic using sorted text concatenation."""
-        _patch_externals["translator"].translate.return_value = ["x", "y"]
-        scraper.translate(["b", "a"], "en", "RJ555555")
-
-        texts_hash = hashlib.md5("".join(sorted(["b", "a"])).encode()).hexdigest()
-        expected_key = f"TRANSLATE_RJ555555_en_{texts_hash}"
-        assert scraper._get_from_memory_cache(expected_key) == ["x", "y"]
+    def test_cache_preserves_order_boundaries_and_result_type(self, scraper, _patch_externals):
+        translator = _patch_externals["translator"].translate
+        translator.side_effect = [
+            ["first", "second"], ["second", "first"], ["combined"],
+            "single string", ["single list"],
+        ]
+        args = ("en", "RJ555555")
+        assert scraper.translate(["a", "b"], *args) == ["first", "second"]
+        assert scraper.translate(["b", "a"], *args) == ["second", "first"]
+        assert scraper.translate(["ab"], *args) == ["combined"]
+        assert scraper.translate("a", *args) == "single string"
+        assert scraper.translate(["a"], *args) == ["single list"]
+        assert scraper.translate(["a", "b"], *args) == ["first", "second"]
+        assert translator.call_count == 5
 
     def test_none_input_returns_none(self, scraper):
         """None is falsy so the early return kicks in."""

@@ -133,19 +133,21 @@ main.py                  Entry point (wxPython GUI)
 | Tag | Content |
 |-----|---------|
 | title | Track title (from filename) |
-| album | Work name |
-| artist | Voice actors or maker name |
-| albumartist | Circle/maker name |
+| album | Source work name with release ID, stable across translations |
+| artist | Original credited voice actors, or source maker name when uncredited |
+| albumartist | Original credited circle/maker name |
 | tracknumber | Extracted from filename |
-| discnumber | Series ID if applicable |
+| discnumber | Explicit disc number, when known |
 | genre | Translated work tags |
 | year / date | Release year / full date |
 | comment | Detailed work information |
 | description | Product summary |
 | website | DLsite product page URL |
 
+Existing cover art and unrelated tags are preserved. When embedded art is absent, the writer looks for a valid JPEG or PNG at `cover.jpg` beside the track and then at the release root. Unreadable audio files are reported without header repair.
+
 ### Custom Tags (MusicBee)
-WORK_TYPE, PLATFORMS, AGE_RATING, CIRCLE_ID, PRICE, FILE_SIZE, SUPPORTED_LANGS, OPTIONS, MACHINES
+RELEASE_ID, SERIES_ID, WORK_TYPE, PLATFORMS, AGE_RATING, CIRCLE_ID, PRICE, FILE_SIZE, SUPPORTED_LANGS, OPTIONS, MACHINES
 
 To use in MusicBee: Edit > Preferences > Tags (1) > Additional Tags.
 

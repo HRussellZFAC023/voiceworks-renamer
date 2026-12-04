@@ -1,4 +1,5 @@
 import json
+import json
 import logging
 import hashlib
 import time
@@ -167,17 +168,10 @@ class CachedScraper(Scraper):
         if not texts:
             return texts
 
-        # Handle both string and list inputs for cache key
-        if isinstance(texts, str):
-            texts_for_hash = [texts]
-        else:
-            texts_for_hash = texts
-
-        # Create a deterministic hash of the texts for cache key
-        texts_hash = hashlib.md5(
-            "".join(sorted(texts_for_hash)).encode()
-        ).hexdigest()
-        cache_key = f"TRANSLATE_{rjcode}_{target_language}_{texts_hash}"
+        # The result is positional. Separate orders, item boundaries and return shapes.
+        payload = json.dumps(texts, ensure_ascii=False, separators=(",", ":"))
+        texts_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        cache_key = f"TRANSLATE_V2_{rjcode}_{target_language}_{texts_hash}"
 
         # Try to get from cache first
         cached_result = self._get_cached_data(cache_key)

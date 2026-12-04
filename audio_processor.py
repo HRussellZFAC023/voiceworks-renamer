@@ -69,6 +69,7 @@ class AudioProcessor:
                     actual_disk,
                     track_idx,
                     lyrics_data,
+                    work_folder=folder_path,
                 )
 
             # Update playlists with new path
@@ -120,6 +121,7 @@ class AudioProcessor:
         disk_num: Optional[int],
         track_idx: int,
         lyrics_data: Optional[Dict] = None,
+        work_folder: Optional[Path] = None,
     ) -> Dict:
         """Update audio file metadata including lyrics."""
         # Guard against disabled metadata updates
@@ -147,7 +149,7 @@ class AudioProcessor:
             )
 
         return self.metadata_handler.update_metadata(
-            str(audio_file), combined_metadata, track_num, disk_num
+            str(audio_file), combined_metadata, track_num, disk_num, work_folder
         )
 
     def _update_playlists(

@@ -85,10 +85,9 @@ class Renamer:
         )
 
         self.logger.info("Scanning root paths: %s", root_paths)
-        # Scanner.scan expects a single path string; collect results from all paths
-        work_folders = []
-        for root_path in root_paths:
-            work_folders.extend(self.scanner.scan(root_path))
+        # The scanner package takes a list of root paths. Avoid repeating work
+        # when the same directory is found through two configured roots.
+        work_folders = list(dict.fromkeys(self.scanner.scan(root_paths)))
         self.logger.info("Found %d folders to process.", len(work_folders))
 
         features = self.config.get("features", {})

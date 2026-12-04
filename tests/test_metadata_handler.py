@@ -117,7 +117,8 @@ class TestGetCommonTags(unittest.TestCase):
 
         # Title should be the filename stem (no translation)
         self.assertEqual(tags["title"], "track01")
-        self.assertEqual(tags["album"], self.metadata["work_name"])
+        self.assertEqual(tags["album"], f'{self.metadata["work_name"]} [{self.metadata["rjcode"]}]')
+        self.assertEqual(tags["RELEASE_ID"], self.metadata["rjcode"])
         self.assertEqual(tags["tracknumber"], "1")
         self.assertIn(self.metadata["maker_name"], tags["copyright"])
         self.assertIn(self.metadata["rjcode"], tags["website"])
@@ -129,6 +130,19 @@ class TestGetCommonTags(unittest.TestCase):
         # CVs joined by comma
         for cv in self.metadata["cvs"]:
             self.assertIn(cv, tags["artist"])
+
+    def test_release_and_credits_are_stable_across_translation_settings(self):
+        filename = "/tmp/track01.mp3"
+        expected = self.handler._get_common_tags(self.metadata, 1, None, filename)
+        translated = _make_handler(config_data={"features": {"enable_translation": True}})
+        translated._get_translations = lambda texts, _: {value: f"EN {value}" for value in texts}
+        actual = translated._get_common_tags(self.metadata, 1, None, filename)
+        for field in ("album", "albumartist", "artist", "RELEASE_ID"):
+            self.assertEqual(actual[field], expected[field])
+        self.assertNotEqual(actual["title"], expected["title"])
+        different_release = {**self.metadata, "rjcode": "RJ55555555"}
+        different = translated._get_common_tags(different_release, 1, None, filename)
+        self.assertNotEqual(different["album"], expected["album"])
 
     def test_genre_from_tags(self):
         tags = self.handler._get_common_tags(
@@ -143,12 +157,13 @@ class TestGetCommonTags(unittest.TestCase):
         )
         self.assertEqual(tags["discnumber"], "2")
 
-    def test_disk_number_falls_back_to_series_id(self):
+    def test_series_id_never_becomes_disc_number(self):
         self.metadata["series_id"] = "SRI0001"
         tags = self.handler._get_common_tags(
             self.metadata, track_number=3, disk_number=None, file_path="/tmp/track03.mp3"
         )
-        self.assertEqual(tags["discnumber"], "SRI0001")
+        self.assertEqual(tags["discnumber"], "")
+        self.assertEqual(tags["SERIES_ID"], "SRI0001")
 
     def test_year_extracted_from_release_date(self):
         tags = self.handler._get_common_tags(

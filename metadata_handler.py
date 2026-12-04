@@ -69,6 +69,9 @@ class MetadataHandler:
                         fetch_summary=features.get("enable_product_summary", False),
                         translate_summary=features.get("enable_translation", False),
                     )
+                    if not metadata or not (metadata.get("work_name") or "").strip():
+                        self.logger.warning("[%s] Missing source release title", rjcode)
+                        return None
                     return metadata
             except OperationalError as e:
                 if "database is locked" in str(e):
@@ -96,6 +99,7 @@ class MetadataHandler:
         metadata: WorkMetadata,
         track_number: int,
         disk_number: Optional[int] = None,
+        work_folder: Optional[Path] = None,
     ):
         """Update metadata with rate limiting"""
         try:
@@ -105,7 +109,11 @@ class MetadataHandler:
                     metadata, track_number, disk_number, file_path
                 )
                 # Call the correct method on mutagen_helper
-                self.mutagen_helper.update_metadata(file_path, tags, track_number)
+                if work_folder is None:
+                    return self.mutagen_helper.update_metadata(file_path, tags, track_number)
+                return self.mutagen_helper.update_metadata(
+                    file_path, tags, track_number, work_folder
+                )
         except Exception as e:
             self.logger.error("Failed to update metadata for %s: %s", file_path, e)
             # Skip the file or log additional details if necessary
@@ -123,7 +131,12 @@ class MetadataHandler:
             return str(value) if value is not None else default
 
         filename = Path(file_path).stem
-        rjcode = metadata["rjcode"]
+        rjcode = metadata["rjcode"].upper()
+        release_title = (metadata.get("work_name") or "").strip()
+        maker = (metadata.get("maker_name") or "").strip()
+        performers = list(dict.fromkeys(
+            name.strip() for name in metadata.get("cvs", []) if name and name.strip()
+        ))
 
         # Collect texts to translate, including the filename
         texts_to_translate = [
@@ -172,22 +185,15 @@ class MetadataHandler:
 
         # Build enhanced common tags
         common_tags = {
-            # Translate and set the title
+            # Keep grouping identifiers and credits stable across translation settings.
             "title": translations.get(filename, filename),
-            "album": translations.get(metadata.get("work_name", ""), "Unknown Album"),
-            "artist": ", ".join(
-                translations.get(cv, cv) for cv in metadata.get("cvs", [])
-            )
-            or translations.get(metadata.get("maker_name", ""), "Unknown Artist"),
-            "albumartist": translations.get(
-                metadata.get("maker_name", ""), "Unknown Artist"
-            ),
+            "album": f"{release_title} [{rjcode}]" if release_title else "",
+            "artist": ", ".join(performers) or maker,
+            "albumartist": maker,
+            "RELEASE_ID": rjcode,
             "tracknumber": safe_str(track_number),
-            "discnumber": safe_str(
-                disk_number
-                if disk_number is not None
-                else metadata.get("series_id", "0")
-            ),
+            "discnumber": safe_str(disk_number),
+            "SERIES_ID": safe_str(metadata.get("series_id")),
             # Extended metadata
             "genre": ", ".join(
                 translations.get(tag, tag) for tag in metadata.get("tags", [])
